@@ -1,0 +1,56 @@
+services:
+  coding-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+
+    image: coding-agent:latest
+
+    # ── Interactive TUI needs a real TTY ──────────────────────────────────
+    stdin_open: true
+    tty: true
+
+    # ── Environment ───────────────────────────────────────────────────────
+    env_file:
+      - .env             # copy .env.example → .env and fill in values
+
+    environment:
+      # Override individual vars here if you don't want a full .env file
+      - SANDBOX_DIR=/sandbox
+      # Uncomment to default to OpenRouter:
+      # - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      # - OPENROUTER_MODEL=openai/gpt-4o-mini
+
+    # ── Sandbox volume ────────────────────────────────────────────────────
+    volumes:
+      - sandbox_data:/sandbox          # persistent sandbox storage
+      # Optionally mount a local directory:
+      # - ./my-workspace:/sandbox
+
+    # ── Network: allow access to host llama.cpp server ────────────────────
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # Linux host resolution
+
+    # ── Resource limits (optional, adjust to taste) ───────────────────────
+    # deploy:
+    #   resources:
+    #     limits:
+    #       cpus: "2.0"
+    #       memory: "2g"
+
+    restart: "no"
+
+  # ── Headless one-shot task runner ───────────────────────────────────────
+  coding-agent-headless:
+    extends:
+      service: coding-agent
+    tty: false
+    stdin_open: false
+    command: ["--no-tui", "--task", "${AGENT_TASK:-echo 'Set AGENT_TASK env var'}"]
+    profiles:
+      - headless
+
+volumes:
+  sandbox_data:
+    driver: local
